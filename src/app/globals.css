@@ -9,6 +9,12 @@
 
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.course-section-nav) {
+    scroll-behavior: smooth;
+  }
+}
+
 @media (max-width: 768px) {
   :root {
     font-size: 12px;

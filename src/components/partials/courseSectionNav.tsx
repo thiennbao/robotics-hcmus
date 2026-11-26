@@ -41,7 +41,7 @@ export default function CourseSectionNav({ sections }: { sections: Section[] }) 
   }, [sections]);
 
   return (
-    <nav aria-label="Nội dung khóa học" className="flex flex-wrap gap-2 border-b border-slate-200 pb-5 text-sm font-bold text-primary">
+    <nav aria-label="Nội dung khóa học" className="course-section-nav flex flex-wrap gap-2 border-b border-slate-200 pb-5 text-sm font-bold text-primary">
       {sections.map(({ id, title }) => (
         <a
           key={id}
