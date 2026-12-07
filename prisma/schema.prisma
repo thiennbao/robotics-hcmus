@@ -32,11 +32,45 @@ model Course {
     overview     String
     organization String
     description  String
+    sections     Json?
     time         String
     gallery      String[]
     Register     Register[]
     date         DateTime   @default(now())
     order        Int
+    layoutVersion  Int?
+    subject        String?
+    ageRange       String?
+    duration       String?
+    level          String?
+    levelBars      Int?
+    layoutOverview String?
+    skills         String[]      @default([])
+    outcome        String?
+    topics         CourseTopic[]
+    faqs           CourseFaq[]
+}
+
+model CourseTopic {
+    id          String @id @default(uuid())
+    courseId    String
+    course      Course @relation(fields: [courseId], references: [name], onDelete: Cascade)
+    position    Int
+    title       String
+    description String
+
+    @@unique([courseId, position])
+}
+
+model CourseFaq {
+    id       String @id @default(uuid())
+    courseId String
+    course   Course @relation(fields: [courseId], references: [name], onDelete: Cascade)
+    position Int
+    question String
+    answer   String
+
+    @@unique([courseId, position])
 }
 
 model News {

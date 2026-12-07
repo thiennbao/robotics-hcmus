@@ -1,4 +1,4 @@
-import { Activity, Banner, Competition, Contact, Course, Faq, Message, News, Register, User } from "@prisma/client";
+import { Activity, Banner, Competition, Contact, Faq, Message, News, Register, User } from "@prisma/client";
 import { Validation } from "./validation";
 
 export const bannerSchema: { [key in keyof Banner]: Validation } = {
@@ -22,13 +22,10 @@ export const activitySchema: { [key in keyof Activity]: Validation } = {
   },
 };
 
-export const courseSchema: { [key in keyof Omit<Course, "date">]: Validation } = {
+export const courseSchema: { [key in "name" | "thumbnail" | "brief" | "time" | "gallery" | "order"]: Validation } = {
   name: { required: { message: "Vui lòng nhập vào trường này" } },
   thumbnail: { required: { message: "Vui lòng tải lên một hình ảnh" } },
   brief: { required: { message: "Vui lòng nhập vào trường này" } },
-  overview: { required: { message: "Vui lòng nhập vào trường này" } },
-  organization: { required: { message: "Vui lòng nhập vào trường này" } },
-  description: { required: { message: "Vui lòng nhập vào trường này" } },
   time: { required: { message: "Vui lòng nhập vào trường này" } },
   gallery: { required: { message: "Vui lòng tải lên một hình ảnh" } },
   order: {

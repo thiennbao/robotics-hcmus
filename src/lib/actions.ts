@@ -9,7 +9,6 @@ import {
   authSchema,
   bannerSchema,
   contactSchema,
-  courseSchema,
   messageSchema,
   competitionSchema,
   newsSchema,
@@ -23,7 +22,8 @@ import { deleteFile, uploadFile } from "./storage";
 import { v4 as uuid } from "uuid";
 import bcrypt from "bcrypt";
 import { Prisma, User } from "@prisma/client";
-import { signToken } from "./token";
+import { signToken, verifyToken } from "./token";
+import { parseCourseSave, validCourseImage } from "./courseSaveValidation";
 
 // Import
 export const importAction = async (model: Prisma.ModelName, data: any) => {
@@ -176,65 +176,132 @@ export const activityDeleteAction = async (title: string) => {
 };
 
 // Course
-export const courseSaveAction = async (_prevState: any, formData: FormData) => {
-  const origin = formData.get("origin") as string;
-  const rawData = Object.keys(courseSchema).reduce(
-    (obj, key) => Object.assign(obj, { [key]: formData.get(key) }),
-    {}
-  ) as { [key in keyof typeof courseSchema]: string };
-  const issues = validateAll(rawData, courseSchema);
-  if (issues.length) {
-    return { issues };
-  } else {
-    try {
-      const data = { ...rawData, gallery: JSON.parse(rawData.gallery), order: Number(rawData.order) };
-      if (origin) {
-        // Get old urls
-        const oldUrls = await db.course.findUnique({
-          where: { name: origin },
-          select: { thumbnail: true, gallery: true },
-        });
-        if (oldUrls) {
-          // Delete and upload new thumbnail
-          if (data.thumbnail !== oldUrls.thumbnail) {
-            await deleteFile(oldUrls.thumbnail);
-            data.thumbnail = await uploadFile(`courses/${data.name}.jpeg`, data.thumbnail);
-          }
-          // Delete images in gallery
-          for (let url of oldUrls.gallery) {
-            if (!data.gallery.includes(url)) {
-              await deleteFile(url);
-            }
-          }
-          // Upload new images
-          data.gallery = await Promise.all(
-            data.gallery.map(async (image: string) =>
-              image.startsWith("data:") ? await uploadFile(`courses/${data.name}-gallery-${uuid()}.jpeg`, image) : image
-            )
-          );
-        }
-        await db.course.update({ where: { name: origin }, data });
-      } else {
-        data.thumbnail = await uploadFile(`courses/${data.name}.jpeg`, data.thumbnail);
-        data.gallery = await Promise.all(
-          data.gallery.map(async (image: string) => uploadFile(`courses/${data.name}-gallery-${uuid()}.jpeg`, image))
-        );
-        await db.course.create({ data });
+export const courseSaveAction = async (_prevState: unknown, formData: FormData) => {
+  const session = await verifyToken();
+  if (session.payload.role !== "ROOT" && session.payload.role !== "ADMIN") throw new Error("Unauthorized");
+  const { issues, origin, data, sections, layout } = parseCourseSave(formData);
+  if (issues.length) return { issues };
+
+  const fail = (path: string, message: string) => ({ issues: [{ path, message }] });
+  let old;
+  try {
+    old = origin ? await db.course.findUnique({
+      where: { name: origin },
+      select: { thumbnail: true, gallery: true, topics: { select: { id: true } }, faqs: { select: { id: true } } },
+    }) : null;
+  } catch {
+    console.error("Course lookup failed");
+    return fail("form", "Không thể tải khóa học. Vui lòng thử lại.");
+  }
+  if (origin && !old) return fail("form", "Không tìm thấy khóa học. Vui lòng tải lại trang.");
+  const owned = (rows: { id?: string }[], existing: { id: string }[]) => {
+    const ids = new Set(existing.map(row => row.id.toLowerCase()));
+    return rows.every(row => !row.id || ids.has(row.id.toLowerCase()));
+  };
+  if (layout && (!owned(layout.topics, old?.topics ?? []) || !owned(layout.faqs, old?.faqs ?? []))) {
+    return fail("form", "Một mục không thuộc khóa học này. Vui lòng tải lại trang.");
+  }
+  const existing = new Set(old ? [old.thumbnail, ...old.gallery] : []);
+  if (!validCourseImage(data.thumbnail, existing)) return fail("thumbnail", "Hình ảnh không hợp lệ.");
+  if (!data.gallery.every(image => validCourseImage(image, existing))) return fail("gallery", "Hình ảnh không hợp lệ.");
+
+  const uploaded: string[] = [];
+  try {
+    if (!existing.has(data.thumbnail)) {
+      data.thumbnail = await uploadFile(`courses/${uuid()}.jpeg`, data.thumbnail);
+      uploaded.push(data.thumbnail);
+    }
+    for (let i = 0; i < data.gallery.length; i++) {
+      if (!existing.has(data.gallery[i])) {
+        data.gallery[i] = await uploadFile(`courses/${uuid()}.jpeg`, data.gallery[i]);
+        uploaded.push(data.gallery[i]);
       }
-      revalidatePath("/admin/courses");
-      redirect("/admin/courses");
-    } catch (error) {
-      if (error instanceof PrismaClientKnownRequestError && error.code === "P2002") {
-        // Unique constraint error
-        const issue: Issue = { path: "name", message: "Tên này đã tồn tại" };
-        return { issues: [issue] };
+    }
+    await db.$transaction(async tx => {
+      if (origin) {
+        await tx.$queryRaw`SELECT name FROM \"Course\" WHERE name = ${origin} FOR UPDATE`;
+        const current = await tx.course.findUniqueOrThrow({
+          where: { name: origin },
+          select: { thumbnail: true, gallery: true, topics: { select: { id: true } }, faqs: { select: { id: true } } },
+        });
+        if (current.thumbnail !== old!.thumbnail || JSON.stringify(current.gallery) !== JSON.stringify(old!.gallery) ||
+            (layout && (!owned(layout.topics, current.topics) || !owned(layout.faqs, current.faqs)))) {
+          throw new Error("COURSE_CONFLICT");
+        }
+        if (origin !== data.name) {
+          // The deployed FK may differ from Prisma's schema. Never attempt a rename
+          // unless every referencing FK actually cascades, including Register.
+          const [fk] = await tx.$queryRaw<{ safe: boolean }[]>`
+            SELECT EXISTS (
+              SELECT 1 FROM pg_constraint c
+              JOIN pg_class r ON r.oid = c.conrelid
+              WHERE c.contype = 'f' AND c.confrelid = '\"Course\"'::regclass
+                AND r.oid = '\"Register\"'::regclass AND c.confupdtype = 'c'
+                AND c.conkey = ARRAY[(SELECT attnum FROM pg_attribute WHERE attrelid = r.oid AND attname = 'courseId')]::smallint[]
+                AND c.confkey = ARRAY[(SELECT attnum FROM pg_attribute WHERE attrelid = c.confrelid AND attname = 'name')]::smallint[]
+            ) AND NOT EXISTS (
+              SELECT 1 FROM pg_constraint c
+              WHERE c.contype = 'f' AND c.confrelid = '\"Course\"'::regclass AND c.confupdtype <> 'c'
+            ) AS safe`;
+          if (!fk?.safe) throw new Error("COURSE_RENAME_UNSAFE");
+        }
+        await tx.course.update({ where: { name: origin }, data: {
+          ...data,
+          ...(layout ? {
+            layoutVersion: 1, subject: layout.subject, ageRange: layout.ageRange, duration: layout.duration,
+            level: layout.level, levelBars: layout.levelBars, layoutOverview: layout.layoutOverview,
+            skills: layout.skills, outcome: layout.outcome,
+          } : { sections: sections! }),
+        } });
       } else {
-        throw error;
+        await tx.course.create({ data: {
+          ...data, overview: "", organization: "", description: "",
+          ...(layout ? {
+            layoutVersion: 1, subject: layout.subject, ageRange: layout.ageRange, duration: layout.duration,
+            level: layout.level, levelBars: layout.levelBars, layoutOverview: layout.layoutOverview,
+            skills: layout.skills, outcome: layout.outcome,
+          } : { sections: sections! }),
+        } });
+      }
+      if (layout) {
+        await tx.courseTopic.deleteMany({ where: { courseId: data.name } });
+        await tx.courseFaq.deleteMany({ where: { courseId: data.name } });
+        if (layout.topics.length) await tx.courseTopic.createMany({ data: layout.topics.map(row => ({ ...row, id: row.id ?? uuid(), courseId: data.name })) });
+        if (layout.faqs.length) await tx.courseFaq.createMany({ data: layout.faqs.map(row => ({ ...row, id: row.id ?? uuid(), courseId: data.name })) });
+      }
+    });
+  } catch (error) {
+    for (const url of uploaded) {
+      try { await deleteFile(url); } catch { console.error("Course upload cleanup failed"); }
+    }
+    if (error instanceof PrismaClientKnownRequestError && error.code === "P2002") return fail("name", "Tên này đã tồn tại.");
+    if (error instanceof PrismaClientKnownRequestError && error.code === "P2003") return fail("form", "Không thể lưu do dữ liệu liên quan không hợp lệ.");
+    if (error instanceof Error && error.message === "COURSE_RENAME_UNSAFE") return fail("name", "Không thể đổi tên an toàn vì ràng buộc đăng ký chưa hỗ trợ cập nhật tên.");
+    if (error instanceof Error && error.message === "COURSE_CONFLICT") return fail("form", "Dữ liệu đã thay đổi. Vui lòng tải lại trang.");
+    console.error("Course save failed");
+    return fail("form", "Không thể lưu khóa học. Vui lòng thử lại.");
+  }
+  // Cleanup and cache invalidation happen after commit and must not turn a
+  // successful database write into a reported save failure.
+  if (old) {
+    const retained = new Set([data.thumbnail, ...data.gallery]);
+    for (const url of Array.from(new Set([old.thumbnail, ...old.gallery]))) {
+      if (!retained.has(url)) {
+        try { await deleteFile(url); } catch { console.error("Course media cleanup failed"); }
       }
     }
   }
+  try {
+    revalidatePath("/admin/courses");
+    revalidatePath("/courses");
+    if (origin) revalidatePath(`/courses/${encodeURIComponent(origin)}`);
+    revalidatePath(`/courses/${encodeURIComponent(data.name)}`);
+  } catch { console.error("Course cache invalidation failed"); }
+  redirect("/admin/courses");
 };
 export const courseDeleteAction = async (name: string) => {
+  const session = await verifyToken();
+  if (session.payload.role !== "ROOT" && session.payload.role !== "ADMIN") throw new Error("Unauthorized");
   const oldUrls = await db.course.findUnique({
     where: { name },
     select: { thumbnail: true, gallery: true },

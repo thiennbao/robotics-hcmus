@@ -30,7 +30,7 @@ const Header = () => {
   return (
     <header
       className={clsx(
-        "w-full fixed z-10 font-bold transition-all duration-500",
+        "site-header w-full fixed z-10 font-bold transition-all duration-500",
         isOnTop ? "h-32" : "h-20 shadow-[gray_0_0_2px] bg-gray-50"
       )}
     >

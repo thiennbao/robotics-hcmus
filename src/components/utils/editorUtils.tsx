@@ -238,11 +238,12 @@ export const MultiImageField = ({ label, name, validation, submitErr, data, setD
   );
 };
 
-export const RichTextField = ({ label, name, validation, submitErr, data, setData, ...props }: Props) => {
+export const RichTextField = ({ label, name, validation, submitErr, data, setData, acceptValue, limitMessage, ...props }: Props & { acceptValue?: (value: string) => boolean; limitMessage?: string }) => {
   const ReactQuill = useMemo(() => dynamic(() => import("react-quill"), { ssr: false }), []);
 
   const [input, setInput] = useState(data || "");
   const [errorMsg, setErrorMsg] = useState("");
+  const [limitError, setLimitError] = useState<{ message: string } | null>(null);
 
   useEffect(() => {
     if (setData) setData(name, input);
@@ -252,9 +253,15 @@ export const RichTextField = ({ label, name, validation, submitErr, data, setDat
   }, [submitErr, name]);
 
   // Quill library issue (value is "<p><br></p>" when all input's deleted)
-  const handleChange = (value: string) => {
-    setInput(value === "<p><br></p>" ? "" : value);
-    setErrorMsg(validation ? validate(value === "<p><br></p>" ? "" : value, validation) : "");
+  const handleChange = (value: string, _delta: unknown, source: string) => {
+    const normalized = value === "<p><br></p>" ? "" : value;
+    if (source === "user" && acceptValue && !acceptValue(normalized)) {
+      setLimitError({ message: limitMessage || "Nội dung vượt quá giới hạn cho phép." });
+      return;
+    }
+    if (source === "user") setLimitError(null);
+    setInput(normalized);
+    setErrorMsg(validation ? validate(normalized, validation) : "");
   };
 
   return (
@@ -299,6 +306,7 @@ export const RichTextField = ({ label, name, validation, submitErr, data, setDat
         />
       </div>
       <span className="mt-1 text-red-400 text-sm">{errorMsg}</span>
+      {limitError && <span role="alert" className="mt-1 block text-red-400 text-sm">{limitError.message}</span>}
     </div>
   );
 };

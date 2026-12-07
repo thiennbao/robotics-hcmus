@@ -4,9 +4,9 @@ import { FaAngleDoubleRight } from "react-icons/fa";
 
 export default async function CourseCreatePage() {
   return (
-    <div className="text-light">
+    <div className="course-editor-page text-light">
       <h2 className="text-3xl mb-6">COURSE DASHBOARD</h2>
-      <div className="bg-gray-700 rounded-xl *:px-12 *:py-6">
+      <div className="bg-gray-700 rounded-xl *:px-4 sm:*:px-8 xl:*:px-12 *:py-6">
         <div className="border-b border-gray-500 flex items-center">
           <Link href="/admin/courses" className="font-bold hover:text-sky-500 transition">
             Courses

@@ -1,27 +1,61 @@
 "use client";
 
-import { Course } from "@prisma/client";
+import { Course, CourseFaq, CourseTopic } from "@prisma/client";
 import { useFormState } from "react-dom";
 import { ImageField, InputField, MultiImageField, RichTextField } from "../utils/editorUtils";
 import { courseSaveAction } from "@/lib/actions";
 import { courseSchema } from "@/lib/schemas";
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import { CourseSection, getCourseSections } from "@/lib/courseSections";
+import CourseDataFields from "./courseDataFields";
+import { canUpdateCourseSections, COURSE_SECTIONS_JSON_LIMIT } from "@/lib/courseInputLimit";
 
-const CourseEditor = ({ data }: { data?: Course }) => {
+type CourseWithChildren = Course & { topics: CourseTopic[]; faqs: CourseFaq[] };
+
+const CourseEditor = ({ data }: { data?: CourseWithChildren }) => {
+  const [upgrade, setUpgrade] = useState(false);
+  if (!data || data.layoutVersion === 1) return <CourseDataFields data={data} />;
+  return <>
+    <div hidden={upgrade}>
+      <div className="mb-4 rounded border border-amber-400 p-4 text-amber-100">
+        <p>Khóa học này đang dùng bố cục cũ. Nội dung cũ đã lưu sẽ được giữ khi chuyển sang bố cục mới. Hãy lưu các thay đổi ở bố cục cũ trước khi chuyển.</p>
+        <button type="button" onClick={() => setUpgrade(true)} className="mt-3 rounded border border-sky-400 px-4 py-2 text-sky-300">Chuyển sang bố cục mới</button>
+      </div>
+      <LegacyCourseEditor data={data} />
+    </div>
+    {upgrade && <CourseDataFields data={data} onCancel={() => setUpgrade(false)} />}
+  </>;
+};
+
+const LegacyCourseEditor = ({ data }: { data: Course }) => {
   const [state, dispatch] = useFormState(courseSaveAction, undefined);
-  const [formData, setFormData] = useState(new FormData());
+  const [formData] = useState(() => new FormData());
+  const [sections, setSections] = useState<CourseSection[]>(() => data ? getCourseSections(data) : []);
+  const updateContent = useCallback((id: string, content: string) => {
+    setSections(current => current.map(section => section.id === id ? { ...section, content } : section));
+  }, []);
+
+  const moveSection = (index: number, direction: number) => {
+    setSections(current => {
+      const target = index + direction;
+      if (target < 0 || target >= current.length) return current;
+      const next = [...current];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  };
 
   const submitErr = state?.issues.reduce((obj, error) => Object.assign(obj, { [error.path]: error.message }), {}) as
-    | { [key in keyof typeof courseSchema]: string }
+    | { [key in keyof typeof courseSchema | "sections"]: string }
     | undefined;
 
-  const setData = (key: string, value: string) => {
+  const setData = useCallback((key: string, value: string) => {
     formData.set(key, value);
-    setFormData(formData);
-  };
+  }, [formData]);
 
   const preDispatch = () => {
     formData.set("origin", data?.name || "");
+    formData.set("sections", JSON.stringify(sections));
     dispatch(formData);
   };
 
@@ -52,30 +86,31 @@ const CourseEditor = ({ data }: { data?: Course }) => {
         data={data?.brief}
         setData={setData}
       />
-      <RichTextField
-        label="Tổng quan khóa học"
-        name="overview"
-        validation={courseSchema.overview}
-        submitErr={submitErr?.overview}
-        data={data?.overview}
-        setData={setData}
-      />
-      <RichTextField
-        label="Tổ chức khóa học"
-        name="organization"
-        validation={courseSchema.organization}
-        submitErr={submitErr?.organization}
-        data={data?.organization}
-        setData={setData}
-      />
-      <RichTextField
-        label="Nội dung khóa học"
-        name="description"
-        validation={courseSchema.description}
-        submitErr={submitErr?.description}
-        data={data?.description}
-        setData={setData}
-      />
+      <div>
+        <p className="mb-3 text-sm text-gray-300">Các mục bên dưới tạo nội dung và mục lục trên trang khóa học. Bạn có thể thêm, xóa và sắp xếp lại các mục.</p>
+        {submitErr?.sections && <p role="alert" className="mb-3 text-sm text-red-400">{submitErr.sections}</p>}
+        <div className="space-y-6">
+          {sections.map((section, index) => (
+            <div key={section.id} className="space-y-3 rounded-lg border border-gray-500 p-4">
+              <label className="block font-bold">
+                Tiêu đề mục {index + 1}
+                <input
+                  className="mt-2 block w-full rounded-lg bg-gray-800 p-2 outline-none focus:ring-1 focus:ring-sky-500"
+                  value={section.title}
+                  onChange={event => setSections(current => current.map(item => item.id === section.id ? { ...item, title: event.target.value } : item))}
+                />
+              </label>
+              <RichTextField label="Nội dung" name={section.id} data={section.content} setData={updateContent} acceptValue={content => canUpdateCourseSections(sections, section.id, content)} limitMessage={`Tổng dữ liệu các mục tối đa ${COURSE_SECTIONS_JSON_LIMIT} ký tự (bao gồm mã định dạng). Phần nội dung vượt quá đã bị từ chối.`} />
+              <div className="flex flex-wrap gap-3">
+                <button type="button" disabled={index === 0} onClick={() => moveSection(index, -1)} className="rounded border px-3 py-1 disabled:opacity-40">Lên</button>
+                <button type="button" disabled={index === sections.length - 1} onClick={() => moveSection(index, 1)} className="rounded border px-3 py-1 disabled:opacity-40">Xuống</button>
+                <button type="button" onClick={() => setSections(current => current.filter(item => item.id !== section.id))} className="rounded border border-red-400 px-3 py-1 text-red-400">Xóa mục</button>
+              </div>
+            </div>
+          ))}
+        </div>
+        <button type="button" onClick={() => setSections(current => [...current, { id: `muc-${crypto.randomUUID()}`, title: "", content: "" }])} className="mt-4 rounded border border-sky-400 px-4 py-2 text-sky-400">Thêm mục</button>
+      </div>
       <InputField
         label="Khung giờ mở lớp, cách nhau bằng dấu chấm phẩy (;)"
         name="time"
@@ -98,7 +133,7 @@ const CourseEditor = ({ data }: { data?: Course }) => {
         name="order"
         validation={courseSchema.order}
         submitErr={submitErr?.order}
-        data={String(data?.order || "")}
+        data={data ? String(data.order) : ""}
         setData={setData}
       />
       <div className="text-center pt-4">

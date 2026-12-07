@@ -15,6 +15,88 @@
   }
 }
 
+.course-section-nav {
+  position: sticky;
+  top: 5rem;
+}
+
+/* The admin shell must not become the preview's sticky scroll container. */
+.admin-content:has(.course-section-nav--preview) {
+  overflow: clip;
+}
+@media (min-width: 1024px) {
+  .admin-content:has(.course-editor-page) {
+    min-width: 0;
+    flex: 1 1 0px;
+  }
+}
+
+
+.course-section-nav--preview {
+  top: 0;
+  background: #fbfbfb;
+}
+
+
+.course-nav-marker:has(+ .course-section-nav.is-sticky) {
+  height: var(--course-nav-height);
+}
+
+.course-section-nav.is-sticky {
+  position: fixed;
+  top: 5rem;
+  left: var(--course-nav-left);
+  width: var(--course-nav-width);
+  border-bottom-color: transparent;
+}
+
+.course-section-nav::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: #fbfbfb;
+  border-bottom: 1px solid #e2e8f0;
+  transition: left 500ms ease 300ms, right 500ms ease 300ms, background-color 300ms ease;
+}
+
+.course-section-nav.is-sticky::before {
+  left: calc(-1 * var(--course-nav-left));
+  right: calc(var(--course-nav-left) + var(--course-nav-width) - 100vw);
+  background: #f9fafb;
+  transition: left 500ms ease, right 500ms ease, background-color 300ms ease 500ms;
+}
+
+body:has(.course-section-nav.is-sticky) .site-header {
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .course-section-nav::before,
+  .course-section-nav.is-sticky::before {
+    transition: none;
+  }
+}
+
+.course-section-nav + div > section,
+.course-section-nav ~ section {
+  scroll-margin-top: calc(5rem + var(--course-nav-height, 5rem));
+}
+
+.course-section-nav + div > section > h2,
+.course-section-nav ~ section > h2 {
+  font-family: var(--font-course-heading);
+  font-weight: 550;
+}
+.course-section-nav--preview::before {
+  content: none;
+}
+
+.course-section-nav--preview ~ section {
+  scroll-margin-top: var(--course-nav-height, 5rem);
+}
+
+
 @media (max-width: 768px) {
   :root {
     font-size: 12px;

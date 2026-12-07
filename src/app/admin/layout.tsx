@@ -17,9 +17,9 @@ export default async function AdminLayout({
     redirect("/auth");
   };
   return (
-    <main className="flex bg-gray-900">
+    <main className="flex flex-col bg-gray-900 lg:flex-row">
       <Sidebar isRoot={isRoot} logout={logout} />
-      <div className="px-4 py-8 md:px-12 md:py-10 min-h-screen overflow-hidden flex-grow">
+      <div className="admin-content px-4 pb-8 pt-4 md:px-12 md:pb-10 lg:py-10 min-h-screen overflow-hidden flex-grow">
         {children}
       </div>
     </main>

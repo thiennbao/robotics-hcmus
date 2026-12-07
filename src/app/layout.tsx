@@ -6,6 +6,12 @@ const montserrat = Montserrat({
   subsets: ["latin"],
 });
 
+const courseHeadingFont = Montserrat({
+  weight: "variable",
+  subsets: ["latin"],
+  variable: "--font-course-heading",
+});
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -13,7 +19,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={montserrat.className}>{children}</body>
+      <body className={`${montserrat.className} ${courseHeadingFont.variable}`}>{children}</body>
     </html>
   );
 }
