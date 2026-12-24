@@ -24,6 +24,7 @@ import bcrypt from "bcrypt";
 import { Prisma, User } from "@prisma/client";
 import { signToken, verifyToken } from "./token";
 import { parseCourseSave, validCourseImage } from "./courseSaveValidation";
+import { validateCourseHeroLimits } from "./courseInputLimit";
 
 // Import
 export const importAction = async (model: Prisma.ModelName, data: any) => {
@@ -187,13 +188,16 @@ export const courseSaveAction = async (_prevState: unknown, formData: FormData) 
   try {
     old = origin ? await db.course.findUnique({
       where: { name: origin },
-      select: { thumbnail: true, gallery: true, topics: { select: { id: true } }, faqs: { select: { id: true } } },
+      select: { thumbnail: true, gallery: true, brief: true, subject: true, ageRange: true, duration: true, topics: { select: { id: true } }, faqs: { select: { id: true } } },
     }) : null;
   } catch {
     console.error("Course lookup failed");
     return fail("form", "Không thể tải khóa học. Vui lòng thử lại.");
   }
   if (origin && !old) return fail("form", "Không tìm thấy khóa học. Vui lòng tải lại trang.");
+  const heroValues = { brief: data.brief, ...(layout ? { subject: layout.subject, ageRange: layout.ageRange, duration: layout.duration } : {}) };
+  const heroIssues = validateCourseHeroLimits(heroValues, old);
+  if (heroIssues.length) return { issues: heroIssues };
   const owned = (rows: { id?: string }[], existing: { id: string }[]) => {
     const ids = new Set(existing.map(row => row.id.toLowerCase()));
     return rows.every(row => !row.id || ids.has(row.id.toLowerCase()));
@@ -222,9 +226,10 @@ export const courseSaveAction = async (_prevState: unknown, formData: FormData) 
         await tx.$queryRaw`SELECT name FROM \"Course\" WHERE name = ${origin} FOR UPDATE`;
         const current = await tx.course.findUniqueOrThrow({
           where: { name: origin },
-          select: { thumbnail: true, gallery: true, topics: { select: { id: true } }, faqs: { select: { id: true } } },
+          select: { thumbnail: true, gallery: true, brief: true, subject: true, ageRange: true, duration: true, topics: { select: { id: true } }, faqs: { select: { id: true } } },
         });
         if (current.thumbnail !== old!.thumbnail || JSON.stringify(current.gallery) !== JSON.stringify(old!.gallery) ||
+            validateCourseHeroLimits(heroValues, current).length > 0 ||
             (layout && (!owned(layout.topics, current.topics) || !owned(layout.faqs, current.faqs)))) {
           throw new Error("COURSE_CONFLICT");
         }

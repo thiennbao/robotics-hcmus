@@ -23,15 +23,15 @@ export const activitySchema: { [key in keyof Activity]: Validation } = {
 };
 
 export const courseSchema: { [key in "name" | "thumbnail" | "brief" | "time" | "gallery" | "order"]: Validation } = {
-  name: { required: { message: "Vui lòng nhập vào trường này" } },
-  thumbnail: { required: { message: "Vui lòng tải lên một hình ảnh" } },
-  brief: { required: { message: "Vui lòng nhập vào trường này" } },
-  time: { required: { message: "Vui lòng nhập vào trường này" } },
-  gallery: { required: { message: "Vui lòng tải lên một hình ảnh" } },
+  name: { required: { message: "Vui lòng nhập tên khóa học." } },
+  thumbnail: { required: { message: "Vui lòng tải lên một hình ảnh." } },
+  brief: { required: { message: "Vui lòng nhập mô tả tóm tắt." } },
+  time: { required: { message: "Vui lòng chọn khung giờ mở lớp." } },
+  gallery: { required: { message: "Vui lòng tải lên hình ảnh khóa học." } },
   order: {
-    required: { message: "Vui lòng nhập vào trường này" },
-    type: { value: "number", message: "Vui lòng nhập vào một chữ số" },
-    minValue: { value: 1, message: "Vui lòng nhập vào một chữ số lớn hơn 0" },
+    required: { message: "Vui lòng nhập thứ tự." },
+    type: { value: "number", message: "Vui lòng nhập thứ tự bằng một chữ số." },
+    minValue: { value: 1, message: "Vui lòng nhập thứ tự lớn hơn 0." },
   },
 };
 

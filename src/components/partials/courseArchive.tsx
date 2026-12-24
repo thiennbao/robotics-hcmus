@@ -19,6 +19,8 @@ type CardCourse = {
 
 function CourseCard({ course }: { course: CardCourse }) {
   const skills = (course.skills ?? []).map((skill) => skill.trim()).filter(Boolean).slice(0, 3);
+  const age = course.age?.trim();
+  const ageLabel = age && /^\d+(?:\s*[-–—]\s*\d+)?$/.test(age) ? `${age} tuổi` : age;
   return (
     <article className="group flex min-w-0 snap-start flex-col overflow-hidden rounded-xl border border-[#dce5f1] bg-white transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(30,70,130,0.1)]">
       <Link href={course.href} tabIndex={-1} aria-hidden="true" className="overflow-hidden bg-[#e5effc]">
@@ -29,18 +31,18 @@ function CourseCard({ course }: { course: CardCourse }) {
           <Image src={course.thumbnail} alt="" width={800} height={450} className="aspect-video w-full object-cover" />
         )}
       </Link>
-      <div className="flex min-h-[200px] min-w-0 flex-col p-[18px]">
-        {(course.subject?.trim() || skills.length > 0) && <div className="flex flex-wrap gap-2">
-          {course.subject?.trim() && <span className="line-clamp-2 max-w-full rounded-full bg-[#f3edf6] px-[9px] py-[5px] text-xs font-bold text-[#674879] [overflow-wrap:anywhere]">{course.subject}</span>}
-          {skills.map((skill, index) => <span key={index} className="line-clamp-2 max-w-full rounded-full bg-[#f3edf6] px-[9px] py-[5px] text-xs font-bold text-[#674879] [overflow-wrap:anywhere]">{skill}</span>)}
-        </div>}
-        <h3 className="mb-4 mt-[13px] min-h-[2.7em] shrink-0 text-lg font-bold leading-[1.35] [overflow-wrap:anywhere]">
-          <Link href={course.href} className="line-clamp-2 hover:text-[#1752b8] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1752b8]">{course.title}</Link>
+      <div className="flex h-52 min-w-0 flex-col p-4">
+        <div className="flex h-6 shrink-0 flex-wrap gap-1.5 overflow-hidden">
+          {course.subject?.trim() && <span title={course.subject} className="max-w-full truncate rounded-full bg-[#f3edf6] px-[9px] py-1 text-xs font-bold text-[#674879]">{course.subject}</span>}
+          {skills.map((skill, index) => <span key={index} title={skill} className="max-w-full truncate rounded-full bg-[#f3edf6] px-[9px] py-1 text-xs font-bold text-[#674879]">{skill}</span>)}
+        </div>
+        <h3 className="mb-3 mt-2 min-w-0 shrink-0 text-lg font-bold leading-[1.35]">
+          <Link href={course.href} title={course.title} className="block truncate hover:text-[#1752b8] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1752b8]">{course.title}</Link>
         </h3>
-        {(course.level?.trim() || course.age?.trim()) ? <div className="mt-auto text-[13px] leading-normal text-[#52627a] [overflow-wrap:anywhere]">
-          {course.level?.trim() && <p>Trình độ <strong className="mt-[3px] flex items-center gap-2 text-sm">{course.levelBars != null && course.levelBars >= 1 && course.levelBars <= 3 && <span aria-hidden="true" className="flex h-4 shrink-0 items-end gap-0.5">{[1, 2, 3].map((bar) => <span key={bar} className={`w-1 rounded-sm ${bar <= course.levelBars! ? "bg-[#7953a5]" : "bg-[#e4dced]"}`} style={{ height: `${bar * 4 + 3}px` }} />)}</span>}<span className="line-clamp-2 min-w-0">{course.level}</span></strong></p>}
-          {course.age?.trim() && <p className="mt-2">Độ tuổi phù hợp <strong className="mt-[3px] line-clamp-2 text-sm">{course.age}</strong></p>}
-        </div> : course.brief?.trim() && <p className="line-clamp-4 text-[13px] leading-normal text-[#52627a] [overflow-wrap:anywhere]">{course.brief}</p>}
+        {(course.level?.trim() || age) ? <div className="min-w-0 text-[13px] leading-normal text-[#52627a]">
+          <div className="h-12">{course.level?.trim() && <p>Trình độ <strong className="mt-[3px] flex items-center gap-2 text-sm">{course.levelBars != null && course.levelBars >= 1 && course.levelBars <= 3 && <span aria-hidden="true" className="flex h-4 shrink-0 items-end gap-0.5">{[1, 2, 3].map((bar) => <span key={bar} className={`w-1 rounded-sm ${bar <= course.levelBars! ? "bg-[#7953a5]" : "bg-[#e4dced]"}`} style={{ height: `${bar * 4 + 3}px` }} />)}</span>}<span title={course.level} className="min-w-0 truncate">{course.level}</span></strong></p>}</div>
+          <div className="mt-2 h-12">{ageLabel && <p>Độ tuổi phù hợp <strong title={ageLabel} className="mt-[3px] block truncate text-sm">{ageLabel}</strong></p>}</div>
+        </div> : course.brief?.trim() && <p title={course.brief} className="line-clamp-4 text-[13px] leading-normal text-[#52627a] [overflow-wrap:anywhere]">{course.brief}</p>}
       </div>
     </article>
   );
@@ -55,10 +57,7 @@ const CourseArchive = async (props: HTMLAttributes<HTMLDivElement>) => {
   return (
     <section {...props}>
       <div className="container">
-        {/*{visibleDemoCourses.length > 0 && (
-          <p className="mb-5 text-center text-sm text-[#52627a]">Khóa học mẫu chỉ hiển thị trong môi trường phát triển và không nhận đăng ký.</p>
-        )}*/}
-        <div className="grid gap-8 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {courses.map((course) => (
             <CourseCard key={course.name} course={{ href: `/courses/${encodeURIComponent(course.name)}`, title: course.name, thumbnail: course.thumbnail, subject: course.subject, skills: course.skills, level: course.level, levelBars: course.levelBars, age: course.ageRange, brief: course.brief }} />
           ))}

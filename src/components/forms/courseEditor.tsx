@@ -8,7 +8,11 @@ import { courseSchema } from "@/lib/schemas";
 import { useCallback, useState } from "react";
 import { CourseSection, getCourseSections } from "@/lib/courseSections";
 import CourseDataFields from "./courseDataFields";
-import { canUpdateCourseSections, COURSE_SECTIONS_JSON_LIMIT } from "@/lib/courseInputLimit";
+import { canUpdateCourseSections, COURSE_HERO_LIMITS, COURSE_NAME_LIMIT, COURSE_SECTIONS_JSON_LIMIT, limitCourseHeroInput, limitCourseNameInput } from "@/lib/courseInputLimit";
+import CourseSchedulePicker from "./courseSchedulePicker";
+import { parseSchedule, serializeSchedule, validateSchedule } from "@/lib/courseSchedule";
+import { parseCourseSave } from "@/lib/courseSaveValidation";
+import type { Issue } from "@/lib/validation";
 
 type CourseWithChildren = Course & { topics: CourseTopic[]; faqs: CourseFaq[] };
 
@@ -29,8 +33,15 @@ const CourseEditor = ({ data }: { data?: CourseWithChildren }) => {
 
 const LegacyCourseEditor = ({ data }: { data: Course }) => {
   const [state, dispatch] = useFormState(courseSaveAction, undefined);
+  const [localIssues, setLocalIssues] = useState<{ serverState: typeof state; issues: Issue[] } | null>(null);
   const [formData] = useState(() => new FormData());
   const [sections, setSections] = useState<CourseSection[]>(() => data ? getCourseSections(data) : []);
+  const [name, setName] = useState(data.name);
+  const [nameLimited, setNameLimited] = useState(false);
+  const [brief, setBrief] = useState(data.brief);
+  const [briefLimited, setBriefLimited] = useState(false);
+  const [schedule, setSchedule] = useState(() => parseSchedule(data.time));
+  const [scheduleErrors, setScheduleErrors] = useState<string[]>([]);
   const updateContent = useCallback((id: string, content: string) => {
     setSections(current => current.map(section => section.id === id ? { ...section, content } : section));
   }, []);
@@ -45,7 +56,8 @@ const LegacyCourseEditor = ({ data }: { data: Course }) => {
     });
   };
 
-  const submitErr = state?.issues.reduce((obj, error) => Object.assign(obj, { [error.path]: error.message }), {}) as
+  const issues = localIssues && localIssues.serverState === state ? localIssues.issues : state?.issues ?? [];
+  const submitErr = issues.reduce((obj, error) => Object.assign(obj, { [error.path]: error.message }), {}) as
     | { [key in keyof typeof courseSchema | "sections"]: string }
     | undefined;
 
@@ -54,21 +66,31 @@ const LegacyCourseEditor = ({ data }: { data: Course }) => {
   }, [formData]);
 
   const preDispatch = () => {
+    const errors = validateSchedule(schedule);
+    setScheduleErrors(errors);
+    formData.set("time", serializeSchedule(schedule));
     formData.set("origin", data?.name || "");
+    formData.set("name", name);
+    formData.set("brief", brief);
     formData.set("sections", JSON.stringify(sections));
+    setLocalIssues({ serverState: state, issues: errors.length ? parseCourseSave(formData).issues.filter(issue => issue.path !== "time") : [] });
+    if (errors.length) return;
     dispatch(formData);
   };
 
   return (
     <form action={preDispatch} noValidate className="*:mb-4">
-      <InputField
-        label="Tên khóa học"
-        name="name"
-        validation={courseSchema.name}
-        submitErr={submitErr?.name}
-        data={data?.name}
-        setData={setData}
-      />
+      {(issues.length > 0 || scheduleErrors.length > 0) && <div role="alert" className="rounded border border-red-400 p-3 text-red-300"><p>Không thể lưu. Vui lòng kiểm tra các lỗi:</p><ul className="list-inside list-disc">{issues.map((issue, index) => <li key={`issue-${index}`}>{issue.message}</li>)}{scheduleErrors.map((error, index) => <li key={`schedule-${index}`}>{error}</li>)}</ul></div>}
+      <label className="block font-bold">Tên khóa học
+        <input className="mt-2 block w-full rounded-lg bg-gray-800 p-2 outline-none focus:ring-1 focus:ring-sky-500" value={name} onChange={event => {
+          const result = limitCourseNameInput(event.target.value, name, event.target.selectionEnd ?? event.target.value.length);
+          setName(result.value);
+          setNameLimited(result.limited);
+        }} />
+        {nameLimited && <span role="alert" className="block text-sm font-normal text-red-400">Tối đa {COURSE_NAME_LIMIT} ký tự. Nội dung vượt quá đã bị loại bỏ.</span>}
+        {name !== data.name && Array.from(name).length > COURSE_NAME_LIMIT && <span role="alert" className="block text-sm font-normal text-red-400">Tên mới tối đa {COURSE_NAME_LIMIT} ký tự; tên cũ có thể giữ nguyên.</span>}
+        {submitErr?.name && <span role="alert" className="block text-sm font-normal text-red-400">{submitErr.name}</span>}
+      </label>
       <ImageField
         label="Thumbnail"
         name="thumbnail"
@@ -77,15 +99,17 @@ const LegacyCourseEditor = ({ data }: { data: Course }) => {
         data={data?.thumbnail}
         setData={setData}
       />
-      <InputField
-        textarea
-        label="Mô tả tóm tắt"
-        name="brief"
-        validation={courseSchema.brief}
-        submitErr={submitErr?.brief}
-        data={data?.brief}
-        setData={setData}
-      />
+      <label className="block font-bold">Mô tả tóm tắt
+        <textarea className="mt-2 block h-60 w-full rounded-lg bg-gray-800 p-2 outline-none focus:ring-1 focus:ring-sky-500" value={brief} onChange={event => {
+          const result = limitCourseHeroInput(event.target.value, brief, event.target.selectionEnd ?? event.target.value.length, COURSE_HERO_LIMITS.brief);
+          setBrief(result.value);
+          setBriefLimited(result.limited);
+        }} />
+        <span className="block text-sm font-normal text-gray-300">Tối đa {COURSE_HERO_LIMITS.brief} ký tự; nội dung cũ có thể giữ nguyên.</span>
+        {briefLimited && <span role="alert" className="block text-sm font-normal text-red-400">Tối đa {COURSE_HERO_LIMITS.brief} ký tự. Nội dung vượt quá đã bị loại bỏ.</span>}
+        {brief !== data.brief && Array.from(brief).length > COURSE_HERO_LIMITS.brief && <span role="alert" className="block text-sm font-normal text-red-400">Nội dung mới tối đa {COURSE_HERO_LIMITS.brief} ký tự; nội dung cũ có thể giữ nguyên.</span>}
+        {submitErr?.brief && <span role="alert" className="block text-sm font-normal text-red-400">{submitErr.brief}</span>}
+      </label>
       <div>
         <p className="mb-3 text-sm text-gray-300">Các mục bên dưới tạo nội dung và mục lục trên trang khóa học. Bạn có thể thêm, xóa và sắp xếp lại các mục.</p>
         {submitErr?.sections && <p role="alert" className="mb-3 text-sm text-red-400">{submitErr.sections}</p>}
@@ -111,15 +135,7 @@ const LegacyCourseEditor = ({ data }: { data: Course }) => {
         </div>
         <button type="button" onClick={() => setSections(current => [...current, { id: `muc-${crypto.randomUUID()}`, title: "", content: "" }])} className="mt-4 rounded border border-sky-400 px-4 py-2 text-sky-400">Thêm mục</button>
       </div>
-      <InputField
-        label="Khung giờ mở lớp, cách nhau bằng dấu chấm phẩy (;)"
-        name="time"
-        validation={courseSchema.time}
-        submitErr={submitErr?.time}
-        data={data?.time}
-        setData={setData}
-        inputAttr={{ placeholder: "08:00 - 10:00 Saturday; 08:00 - 10:00 Sunday; ..." }}
-      />
+      <CourseSchedulePicker rows={schedule} onChange={rows => { setSchedule(rows); if (scheduleErrors.length) setScheduleErrors(validateSchedule(rows)); }} errors={scheduleErrors} serverError={submitErr?.time} />
       <MultiImageField
         label="Hình ảnh"
         name="gallery"

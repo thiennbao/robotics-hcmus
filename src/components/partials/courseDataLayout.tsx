@@ -27,10 +27,10 @@ export default function CourseDataLayout({ course, preview = false }: { course: 
       <section className="border-b border-slate-200 bg-[#f6f5f4]">
         <div className="container grid items-center gap-8 pb-20 pt-10 md:grid-cols-[1.2fr_.8fr] md:gap-14 md:pb-24">
           <div className="order-2 min-w-0 md:order-1">
-            <nav aria-label="Đường dẫn" className="mb-7 text-sm text-slate-600">{preview ? <span className="font-semibold text-primary">Khóa học</span> : <Link href="/courses" className="font-semibold text-primary hover:underline">Khóa học</Link>} / {course.title}</nav>
-            {course.subject.trim() && <p className="text-xs font-bold uppercase tracking-[.12em] text-primary">{course.subject}</p>}
-            <h1 className="mt-4 text-4xl font-bold leading-tight tracking-tight text-[#14294b] md:text-5xl">{course.title}</h1>
-            {course.brief.trim() && <p className="mt-5 max-w-2xl whitespace-pre-wrap text-lg leading-relaxed text-slate-600">{course.brief}</p>}
+            <nav aria-label="Đường dẫn" className="mb-7 flex min-w-0 items-baseline gap-1 text-sm text-slate-600">{preview ? <span className="shrink-0 font-semibold text-primary">Khóa học</span> : <Link href="/courses" className="shrink-0 font-semibold text-primary hover:underline">Khóa học</Link>} <span aria-hidden="true">/</span> <span className="min-w-0 truncate" title={course.title}>{course.title}</span></nav>
+            <p title={course.subject} className={`${course.subject.trim() ? "" : "hidden md:block"} truncate text-xs font-bold uppercase tracking-[.12em] text-primary md:min-h-4`}>{course.subject}</p>
+            <h1 title={course.title} className="mt-4 line-clamp-2 text-4xl font-bold leading-tight tracking-tight text-[#14294b] md:min-h-[2em] md:max-w-[30rem] md:text-5xl">{course.title}</h1>
+            <p title={course.brief} className={`${course.brief.trim() ? "" : "hidden md:block"} mt-5 line-clamp-3 max-w-2xl whitespace-pre-wrap text-lg leading-relaxed text-slate-600 md:line-clamp-2 md:min-h-[3.25em] md:max-w-[30rem]`}>{course.brief}</p>
             {preview ? <button type="button" disabled className={`${buttonClass} cursor-not-allowed opacity-60`}>Đăng ký khóa học</button> : <a href={registrationUrl} target="_blank" rel="noopener noreferrer" className={buttonClass}>Đăng ký khóa học</a>}
           </div>
           {course.thumbnail.trim() && (
@@ -40,7 +40,7 @@ export default function CourseDataLayout({ course, preview = false }: { course: 
           )}
         </div>
       </section>
-      <div className="container relative -mt-12"><dl aria-label="Thông tin khóa học" className="grid grid-cols-2 rounded-[10px] bg-white py-2 shadow-[0_10px_24px_rgba(20,41,75,0.15)] md:grid-cols-4 md:py-6">{facts.map(([label, value], index) => <div key={label} className="min-w-0 border-[#dce5f1] px-5 py-4 even:border-l md:py-1 md:[&:not(:first-child)]:border-l"><dt className="text-sm text-slate-600">{label}</dt><dd className="mt-1 flex items-center gap-2 text-lg font-bold text-[#14294b]">{index === 0 && course.levelBars !== null && <span aria-hidden="true" className="flex h-4 shrink-0 items-end gap-0.5">{[1, 2, 3].map((bar) => <span key={bar} className={`w-1 rounded-sm ${bar <= course.levelBars! ? "bg-[#7953a5]" : "bg-[#e4dced]"}`} style={{ height: `${bar * 4 + 3}px` }} />)}</span>}<span className="min-w-0">{value}</span></dd></div>)}</dl></div>
+      <div className="container relative -mt-12"><dl aria-label="Thông tin khóa học" className="grid grid-cols-2 rounded-[10px] bg-white py-2 shadow-[0_10px_24px_rgba(20,41,75,0.15)] md:grid-cols-4 md:py-6">{facts.map(([label, value], index) => <div key={label} className="min-w-0 border-[#dce5f1] px-5 py-4 even:border-l md:py-1 md:[&:not(:first-child)]:border-l"><dt className="text-sm text-slate-600">{label}</dt><dd className="mt-1 flex min-w-0 items-center gap-2 text-lg font-bold text-[#14294b]">{index === 0 && course.levelBars !== null && <span aria-hidden="true" className="flex h-4 shrink-0 items-end gap-0.5">{[1, 2, 3].map((bar) => <span key={bar} className={`w-1 rounded-sm ${bar <= course.levelBars! ? "bg-[#7953a5]" : "bg-[#e4dced]"}`} style={{ height: `${bar * 4 + 3}px` }} />)}</span>}<span title={value} className="min-w-0 truncate">{value}</span></dd></div>)}</dl></div>
       <div className="container pb-12 pt-10"><div>
         {sections.length > 0 && <CourseSectionNav sections={sections} preview={preview} />}
         <CourseSchedule time={course.time} />

@@ -1,13 +1,26 @@
 import { courseSchema } from "./schemas";
 import { Issue, validateAll } from "./validation";
 import { CourseSection, parseCourseSections } from "./courseSections";
-import { COURSE_SECTIONS_JSON_LIMIT } from "./courseInputLimit";
+import { COURSE_NAME_LIMIT, COURSE_SECTIONS_JSON_LIMIT } from "./courseInputLimit";
 import { courseDifficultyBars } from "./courseDifficulty";
 
 type Topic = { id?: string; position: number; title: string; description: string };
 type Faq = { id?: string; position: number; question: string; answer: string };
 
 const invalid = "Vui lòng kiểm tra trường này.";
+const requiredMessages: Record<string, string> = {
+  name: "Vui lòng nhập tên khóa học.",
+  thumbnail: "Vui lòng tải lên một hình ảnh.",
+  brief: "Vui lòng nhập mô tả tóm tắt.",
+  time: "Vui lòng chọn khung giờ mở lớp.",
+  order: "Vui lòng nhập thứ tự.",
+  subject: "Vui lòng nhập chủ đề.",
+  ageRange: "Vui lòng nhập độ tuổi.",
+  duration: "Vui lòng nhập thời lượng.",
+  level: "Vui lòng chọn độ khó.",
+  layoutOverview: "Vui lòng nhập nội dung khóa học.",
+  outcome: "Vui lòng nhập kết quả.",
+};
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function parseCourseSave(form: FormData) {
@@ -15,7 +28,7 @@ export function parseCourseSave(form: FormData) {
   const text = (key: string, max: number, required = true): string => {
     const value = form.get(key);
     if (typeof value !== "string" || (required && !value.trim())) {
-      issues.push({ path: key, message: key === "thumbnail" ? "Vui lòng tải lên một hình ảnh." : "Vui lòng nhập vào trường này." });
+      if (required) issues.push({ path: key, message: requiredMessages[key] });
       return "";
     }
     if (value.length > max) {
@@ -42,9 +55,17 @@ export function parseCourseSave(form: FormData) {
     }
   };
   const origin = text("origin", 255, false);
-  const name = text("name", 255);
+  const name = text("name", form.get("name") === origin ? 255 : Infinity);
+  // An unchanged legacy name is permitted only on the update path; the action
+  // subsequently verifies that the supplied origin identifies an existing course.
+  if (name !== origin) {
+    if (Array.from(name).length > COURSE_NAME_LIMIT) issues.push({ path: "name", message: `Tên khóa học tối đa ${COURSE_NAME_LIMIT} ký tự.` });
+    else if (/[\r\n\u2028\u2029]/.test(name)) issues.push({ path: "name", message: "Tên khóa học phải nằm trên một dòng." });
+  }
   const thumbnail = text("thumbnail", 15_000_000);
-  const brief = text("brief", 10_000);
+  // Hero text limits are checked against the persisted record by the save action,
+  // so unchanged older content is never rejected or silently shortened.
+  const brief = text("brief", Infinity);
   const time = text("time", 1_000);
   const orderText = text("order", 20);
   const rawGallery = json("gallery");
@@ -66,9 +87,9 @@ export function parseCourseSave(form: FormData) {
   let sections: CourseSection[] | null = null;
   let layout: { subject: string; ageRange: string; duration: string; level: string; levelBars: number; layoutOverview: string; skills: string[]; outcome: string; topics: Topic[]; faqs: Faq[] } | null = null;
   if (structured) {
-    const subject = text("subject", 500);
-    const ageRange = text("ageRange", 500);
-    const duration = text("duration", 500);
+    const subject = text("subject", Infinity);
+    const ageRange = text("ageRange", Infinity);
+    const duration = text("duration", Infinity);
     const level = text("level", 500);
     const bars = courseDifficultyBars(level);
     if (bars === null && !issues.some(issue => issue.path === "level")) issues.push({ path: "level", message: "Vui lòng chọn độ khó Dễ, Trung bình hoặc Khó." });
