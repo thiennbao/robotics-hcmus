@@ -9,6 +9,7 @@ export type CourseDataView = {
   ageRange: string;
   duration: string;
   time: string;
+  registrationUrl?: string | null;
   level: string;
   levelBars: 1 | 2 | 3 | null;
   brief: string;
@@ -29,6 +30,7 @@ export type CourseDataRecord = {
   ageRange: string | null;
   duration: string | null;
   time: string;
+  registrationUrl?: string | null;
   level: string | null;
   levelBars: number | null;
   brief: string;
@@ -53,7 +55,7 @@ export function courseRecordToView(record: CourseDataRecord): CourseDataView {
   if (levelBars === null) throw new Error("Invalid levelBars on active course layout");
   return {
     title: record.name, subject: record.subject ?? "", ageRange: record.ageRange ?? "",
-    duration: record.duration ?? "", time: record.time, level: record.level ?? "", levelBars,
+    duration: record.duration ?? "", time: record.time, registrationUrl: record.registrationUrl, level: record.level ?? "", levelBars,
     brief: record.brief, layoutOverview: record.layoutOverview ?? "", skills: [...record.skills],
     outcome: record.outcome ?? "", thumbnail: record.thumbnail, gallery: [...record.gallery],
     topics: ordered(record.topics), faqs: ordered(record.faqs),

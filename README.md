@@ -54,7 +54,7 @@ psql -X "$POSTGRES_PRISMA_URL" -v ON_ERROR_STOP=1 -f prisma/bootstrap/empty-data
 
 The wrapper checks for existing tables, views, materialized views, foreign tables,
 sequences and user-defined types before any DDL. It runs the legacy bootstrap and
-both additive scripts in **one transaction**, then revokes table and owned-sequence
+all three additive scripts in **one transaction**, then revokes table and owned-sequence
 privileges from `PUBLIC` and, when present, `anon`, `authenticated`, and
 `service_role`. The owner retains access. The runtime Prisma database role must
 retain the privileges it needs; verify that role and effective grants before
@@ -80,6 +80,7 @@ exist and the legacy `Course.name` key is compatible, apply the course-data scri
 ```sh
 psql "$POSTGRES_PRISMA_URL" -v ON_ERROR_STOP=1 --single-transaction -f prisma/migrations/20261123000000_course_sections/migration.sql
 psql "$POSTGRES_PRISMA_URL" -v ON_ERROR_STOP=1 --single-transaction -f prisma/migrations/20261207000000_course_data_editor/migration.sql
+psql "$POSTGRES_PRISMA_URL" -v ON_ERROR_STOP=1 --single-transaction -f prisma/migrations/20261225000000_course_registration_url/migration.sql
 ```
 
 The course-data script is deliberately not repeatable: an existing column or table
@@ -90,6 +91,11 @@ database. Verify row counts, legacy values, the nullable `sections` JSONB column
 new columns, and child constraints before deploying the application. Rollback should
 restore the verified backup or roll back the application while retaining additive
 data; do not drop populated columns or tables.
+Apply the registration URL migration only after confirming `Course.registrationUrl`
+is absent, including on databases that already have the course-data editor. It adds
+a nullable column without changing existing rows. Courses with no URL continue to
+use the existing shared registration form; setting a URL replaces it for that course.
+
 
 These SQL paths do not create Prisma migration history. Regenerate the client with
 `npm run prisma:generate`. Seed only an authorized new database if desired:

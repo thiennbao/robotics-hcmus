@@ -3,6 +3,7 @@ import { Issue, validateAll } from "./validation";
 import { CourseSection, parseCourseSections } from "./courseSections";
 import { COURSE_NAME_LIMIT, COURSE_SECTIONS_JSON_LIMIT } from "./courseInputLimit";
 import { courseDifficultyBars } from "./courseDifficulty";
+import { normalizeCourseRegistrationUrl } from "./courseRegistrationUrl";
 
 type Topic = { id?: string; position: number; title: string; description: string };
 type Faq = { id?: string; position: number; question: string; answer: string };
@@ -68,6 +69,14 @@ export function parseCourseSave(form: FormData) {
   const brief = text("brief", Infinity);
   const time = text("time", 1_000);
   const orderText = text("order", 20);
+  const rawRegistrationUrl = form.get("registrationUrl");
+  let registrationUrl: string | null | undefined;
+  if (rawRegistrationUrl !== null) {
+    registrationUrl = normalizeCourseRegistrationUrl(rawRegistrationUrl);
+    if (registrationUrl === undefined) {
+      issues.push({ path: "registrationUrl", message: "Vui lòng nhập đường dẫn HTTP hoặc HTTPS hợp lệ (tối đa 2048 ký tự)." });
+    }
+  }
   const rawGallery = json("gallery");
   const gallery = Array.isArray(rawGallery) && rawGallery.length <= 50 && rawGallery.every(x => typeof x === "string" && x.length <= 15_000_000)
     ? rawGallery as string[] : [];
@@ -141,7 +150,7 @@ export function parseCourseSave(form: FormData) {
     sections = parseCourseSections(json("sections"));
     if (!sections) issues.push({ path: "sections", message: "Vui lòng kiểm tra tiêu đề và nội dung các mục." });
   }
-  return { issues, origin, data: { name, thumbnail, brief, time, order, gallery }, sections, layout };
+  return { issues, origin, data: { name, thumbnail, brief, time, order, gallery, registrationUrl }, sections, layout };
 }
 
 // Existing references are accepted only if already attached to this course. New images

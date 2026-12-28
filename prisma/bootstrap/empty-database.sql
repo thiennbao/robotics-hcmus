@@ -30,6 +30,7 @@ END $$;
 \ir legacy-schema.sql
 \ir ../migrations/20261123000000_course_sections/migration.sql
 \ir ../migrations/20261207000000_course_data_editor/migration.sql
+\ir ../migrations/20261225000000_course_registration_url/migration.sql
 
 -- Restrict only objects created above, not unrelated resources or default ACLs.
 -- There are currently no sequences in the bootstrap, but include any sequences

@@ -34,6 +34,7 @@ model Course {
     description  String
     sections     Json?
     time         String
+    registrationUrl String?
     gallery      String[]
     Register     Register[]
     date         DateTime   @default(now())

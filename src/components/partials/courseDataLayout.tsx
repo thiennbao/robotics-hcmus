@@ -5,11 +5,12 @@ import CourseRegister from "./courseRegister";
 import CourseSectionNav from "./courseSectionNav";
 import CourseSchedule from "./courseSchedule";
 
-const registrationUrl = "https://docs.google.com/forms/d/e/1FAIpQLSejxQEsSpp52HE308tP7dV4GGPBElm6J8bV8289iT8xEu10_Q/viewform";
+import { courseRegistrationUrl } from "@/lib/courseRegistrationUrl";
 const buttonClass = "mt-7 inline-flex min-h-12 items-center rounded-md bg-primary px-6 py-3 font-bold text-white transition hover:-translate-y-0.5 hover:bg-[#163675] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary motion-reduce:transform-none motion-reduce:transition-none";
 
 export default function CourseDataLayout({ course, preview = false }: { course: CourseDataView; preview?: boolean }) {
   const schedule = course.time.split(";").some((slot) => slot.trim());
+  const registrationUrl = courseRegistrationUrl(course.registrationUrl);
   const sections = [
     ...(schedule ? [{ id: "course-schedule:time", title: "Khung giờ mở lớp" }] : []),
     ...(course.layoutOverview.trim() ? [{ id: "noi-dung", title: "Nội dung" }] : []),
@@ -32,6 +33,7 @@ export default function CourseDataLayout({ course, preview = false }: { course: 
             <h1 title={course.title} className="mt-4 line-clamp-2 text-4xl font-bold leading-tight tracking-tight text-[#14294b] md:min-h-[2em] md:max-w-[30rem] md:text-5xl">{course.title}</h1>
             <p title={course.brief} className={`${course.brief.trim() ? "" : "hidden md:block"} mt-5 line-clamp-3 max-w-2xl whitespace-pre-wrap text-lg leading-relaxed text-slate-600 md:line-clamp-2 md:min-h-[3.25em] md:max-w-[30rem]`}>{course.brief}</p>
             {preview ? <button type="button" disabled className={`${buttonClass} cursor-not-allowed opacity-60`}>Đăng ký khóa học</button> : <a href={registrationUrl} target="_blank" rel="noopener noreferrer" className={buttonClass}>Đăng ký khóa học</a>}
+            {preview && <p className="mt-2 text-sm text-slate-600">Đường dẫn đăng ký: {course.registrationUrl?.trim() && registrationUrl !== course.registrationUrl.trim() ? "Không hợp lệ" : registrationUrl}</p>}
           </div>
           {course.thumbnail.trim() && (
             // Raw images also support local data URLs in the unsaved preview.
@@ -53,7 +55,7 @@ export default function CourseDataLayout({ course, preview = false }: { course: 
       </div></div>
       {images.length > 0 && <CourseGallery gallery={images} imageAlts={images.map((_, index) => `${imageAlt}, hình ${index + 1}`)} className="overflow-hidden pb-12" />}
       {course.faqs.length > 0 && <section className="container pb-16" aria-labelledby="course-faq-heading"><h2 id="course-faq-heading" className="text-2xl font-[550] [font-family:var(--font-course-heading)] text-[#14294b]">Câu hỏi thường gặp</h2><p className="mt-2 text-sm text-slate-600">Những điều cần biết về khóa học</p><div className="mt-5 w-full rounded-[10px] border border-[#dce5f1] px-5 md:px-7">{course.faqs.map((faq) => <details key={faq.id} className="group border-[#dce5f1] [&:not(:first-child)]:border-t"><summary className="flex cursor-pointer list-none items-center gap-4 py-5 font-bold text-[#14294b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden"><span aria-hidden="true" className="ml-1 h-2.5 w-2.5 shrink-0 rotate-45 border-b-2 border-r-2 border-primary group-open:rotate-[225deg]" /><span className="min-w-0">{faq.question}</span></summary><p className="whitespace-pre-wrap pb-6 leading-relaxed text-slate-600">{faq.answer}</p></details>)}</div></section>}
-      {preview ? <section className="container pb-16 md:pb-20"><div className="mx-auto max-w-4xl rounded-[10px] bg-[#e7f0ff] p-7 text-center"><h2 className="text-2xl font-[550] [font-family:var(--font-course-heading)] text-[#14294b]">Quan tâm đến khóa học?</h2><p className="mt-3 leading-relaxed text-slate-600">Điền biểu mẫu đăng ký để liên hệ về khóa học.</p><button type="button" disabled className="mt-5 inline-flex min-h-12 cursor-not-allowed items-center rounded-md bg-primary px-6 py-3 font-bold text-white opacity-60">Đăng ký khóa học ↗</button></div></section> : <CourseRegister />}
+      {preview ? <section className="container pb-16 md:pb-20"><div className="mx-auto max-w-4xl rounded-[10px] bg-[#e7f0ff] p-7 text-center"><h2 className="text-2xl font-[550] [font-family:var(--font-course-heading)] text-[#14294b]">Quan tâm đến khóa học?</h2><p className="mt-3 leading-relaxed text-slate-600">Điền biểu mẫu đăng ký để liên hệ về khóa học.</p><button type="button" disabled className="mt-5 inline-flex min-h-12 cursor-not-allowed items-center rounded-md bg-primary px-6 py-3 font-bold text-white opacity-60">Đăng ký khóa học ↗</button></div></section> : <CourseRegister registrationUrl={registrationUrl} />}
     </main>
   );
 }

@@ -58,7 +58,7 @@ const LegacyCourseEditor = ({ data }: { data: Course }) => {
 
   const issues = localIssues && localIssues.serverState === state ? localIssues.issues : state?.issues ?? [];
   const submitErr = issues.reduce((obj, error) => Object.assign(obj, { [error.path]: error.message }), {}) as
-    | { [key in keyof typeof courseSchema | "sections"]: string }
+    | { [key in keyof typeof courseSchema | "sections" | "registrationUrl"]: string }
     | undefined;
 
   const setData = useCallback((key: string, value: string) => {
@@ -91,6 +91,8 @@ const LegacyCourseEditor = ({ data }: { data: Course }) => {
         {name !== data.name && Array.from(name).length > COURSE_NAME_LIMIT && <span role="alert" className="block text-sm font-normal text-red-400">Tên mới tối đa {COURSE_NAME_LIMIT} ký tự; tên cũ có thể giữ nguyên.</span>}
         {submitErr?.name && <span role="alert" className="block text-sm font-normal text-red-400">{submitErr.name}</span>}
       </label>
+      <InputField label="Đường dẫn Google Form đăng ký (không bắt buộc)" name="registrationUrl" data={data.registrationUrl ?? ""} setData={setData} submitErr={submitErr?.registrationUrl} inputAttr={{ type: "url" }} />
+      <p className="text-sm text-gray-300">Để trống để dùng biểu mẫu đăng ký mặc định.</p>
       <ImageField
         label="Thumbnail"
         name="thumbnail"

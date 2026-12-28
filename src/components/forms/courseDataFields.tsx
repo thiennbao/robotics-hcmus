@@ -29,6 +29,7 @@ export default function CourseDataFields({ data, onCancel }: { data?: RecordWith
   const [localIssues, setLocalIssues] = useState<{ serverState: typeof state; issues: Issue[] } | null>(null);
   const [name, setName] = useState(data?.name ?? "");
   const [brief, setBrief] = useState(data?.brief ?? "");
+  const [registrationUrl, setRegistrationUrl] = useState(data?.registrationUrl ?? "");
   const [thumbnail, setThumbnail] = useState(data?.thumbnail ?? "");
   const [gallery, setGallery] = useState<string[]>(data?.gallery ?? []);
   const [schedule, setSchedule] = useState(() => parseSchedule(data?.time ?? ""));
@@ -80,12 +81,12 @@ export default function CourseDataFields({ data, onCancel }: { data?: RecordWith
     setReading(count => count + 1);
     void Promise.all(files.map(readFile)).then(apply).catch(() => setImageError("Không thể đọc ảnh. Vui lòng chọn lại.")).finally(() => setReading(count => count - 1));
   };
-  const preview = courseDraftToView({ title: name, brief, thumbnail, gallery, subject, ageRange, duration, time, level, levelBars, layoutOverview, outcome, skills, topics: topics.map((item, position) => ({ ...item, id: item.id ?? item.key, position })), faqs: faqs.map((item, position) => ({ ...item, id: item.id ?? item.key, position })) });
+  const preview = courseDraftToView({ title: name, brief, registrationUrl, thumbnail, gallery, subject, ageRange, duration, time, level, levelBars, layoutOverview, outcome, skills, topics: topics.map((item, position) => ({ ...item, id: item.id ?? item.key, position })), faqs: faqs.map((item, position) => ({ ...item, id: item.id ?? item.key, position })) });
   const submit = () => {
     const errors = validateSchedule(schedule);
     setScheduleErrors(errors);
     const form = new FormData();
-    Object.entries({ origin: data?.name ?? "", name, brief, thumbnail, gallery: JSON.stringify(gallery), time, order, layoutVersion: "1", subject, ageRange, duration, level, layoutOverview, outcome, skills: JSON.stringify(skills), topics: JSON.stringify(topics.map(({ id, title, description }, position) => ({ ...(id ? { id } : {}), position, title, description }))), faqs: JSON.stringify(faqs.map(({ id, question, answer }, position) => ({ ...(id ? { id } : {}), position, question, answer }))) }).forEach(([key, value]) => form.set(key, value));
+    Object.entries({ origin: data?.name ?? "", name, brief, registrationUrl, thumbnail, gallery: JSON.stringify(gallery), time, order, layoutVersion: "1", subject, ageRange, duration, level, layoutOverview, outcome, skills: JSON.stringify(skills), topics: JSON.stringify(topics.map(({ id, title, description }, position) => ({ ...(id ? { id } : {}), position, title, description }))), faqs: JSON.stringify(faqs.map(({ id, question, answer }, position) => ({ ...(id ? { id } : {}), position, question, answer }))) }).forEach(([key, value]) => form.set(key, value));
     setLocalIssues({ serverState: state, issues: errors.length ? parseCourseSave(form).issues.filter(issue => issue.path !== "time") : [] });
     if (errors.length) return;
     dispatch(form);
@@ -118,6 +119,8 @@ export default function CourseDataFields({ data, onCancel }: { data?: RecordWith
         {(issues.length > 0 || scheduleErrors.length > 0) && <div role="alert" className="rounded border border-red-400 p-3 text-red-300"><p>Không thể lưu. Vui lòng kiểm tra các lỗi:</p><ul className="list-inside list-disc">{issues.map((issue, index) => <li key={`issue-${index}`}>{issue.message}</li>)}{scheduleErrors.map((message, index) => <li key={`schedule-${index}`}>{message}</li>)}</ul></div>}
         {imageError && <p role="alert" className="text-red-400">{imageError}</p>}
         {field("Tên khóa học", "name", name, setName)}
+        {field("Đường dẫn Google Form đăng ký (không bắt buộc)", "registrationUrl", registrationUrl, setRegistrationUrl)}
+        <p className="text-sm text-gray-300">Để trống để dùng biểu mẫu đăng ký mặc định.</p>
         {field("Mô tả tóm tắt", "brief", brief, setBrief, true)}
         <div><label className="block font-bold">Ảnh đại diện<input type="file" accept="image/*" className={`${inputClass} font-normal`} onChange={e => { selectImages(Array.from(e.target.files ?? []), images => setThumbnail(images[0])); e.target.value = ""; }} /></label>{thumbnail && <div className="mt-2 flex items-center gap-3"><img src={thumbnail} alt="Ảnh đại diện đã chọn" className="h-24 w-36 rounded object-cover" /><button type="button" className={buttonClass} onClick={() => setThumbnail("")}>Xóa ảnh đại diện</button></div>}{error("thumbnail") && <p role="alert" className="text-red-400">{error("thumbnail")}</p>}</div>
         {field("Chủ đề", "subject", subject, setSubject)}{field("Độ tuổi", "ageRange", ageRange, setAgeRange)}{field("Thời lượng", "duration", duration, setDuration)}

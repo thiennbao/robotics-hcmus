@@ -25,6 +25,7 @@ import { Prisma, User } from "@prisma/client";
 import { signToken, verifyToken } from "./token";
 import { parseCourseSave, validCourseImage } from "./courseSaveValidation";
 import { validateCourseHeroLimits } from "./courseInputLimit";
+import { normalizeCourseRegistrationUrl } from "./courseRegistrationUrl";
 
 // Import
 export const importAction = async (model: Prisma.ModelName, data: any) => {
@@ -39,7 +40,14 @@ export const importAction = async (model: Prisma.ModelName, data: any) => {
         await db.activity.upsert({ where: { title: item.title }, update: item, create: item });
       }
     } else if (model === "Course") {
-      for (let item of data) {
+      for (const item of data) {
+        if (item.registrationUrl !== undefined) {
+          const url = normalizeCourseRegistrationUrl(item.registrationUrl);
+          if (url === undefined) return { message: "error" };
+          item.registrationUrl = url;
+        }
+      }
+      for (const item of data) {
         await db.course.upsert({ where: { name: item.name }, update: item, create: item });
       }
     } else if (model === "News") {

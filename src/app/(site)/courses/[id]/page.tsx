@@ -5,6 +5,7 @@ import CourseDemo from "@/components/partials/courseDemo";
 import { demoCourses } from "@/lib/demoCourses";
 import CourseDataLayout from "@/components/partials/courseDataLayout";
 import { courseRecordToView } from "@/lib/courseData";
+import { courseRegistrationUrl } from "@/lib/courseRegistrationUrl";
 import Image from "next/image";
 import Link from "next/link";
 import db from "@/lib/db";
@@ -74,7 +75,7 @@ export default async function CourseDetailPage({ params }: { params: { id: strin
             <p className="text-xs font-bold uppercase tracking-[.12em] text-primary">Robotics &amp; IoT HCMUS</p>
             <h1 title={course.name} className="mt-4 line-clamp-2 text-4xl font-bold leading-tight tracking-tight text-[#14294b] md:min-h-[2em] md:max-w-[30rem] md:text-5xl">{course.name}</h1>
             <p title={course.brief} className={`${course.brief.trim() ? "" : "hidden md:block"} mt-5 line-clamp-3 max-w-2xl whitespace-pre-wrap text-lg leading-relaxed text-slate-600 md:line-clamp-2 md:min-h-[3.25em] md:max-w-[30rem]`}>{course.brief}</p>
-            <a href="https://docs.google.com/forms/d/e/1FAIpQLSejxQEsSpp52HE308tP7dV4GGPBElm6J8bV8289iT8xEu10_Q/viewform" target="_blank" rel="noopener noreferrer" className="mt-7 inline-flex min-h-12 items-center rounded-md bg-primary px-6 py-3 font-bold text-white transition hover:-translate-y-0.5 hover:bg-[#163675] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary motion-reduce:transform-none motion-reduce:transition-none">
+            <a href={courseRegistrationUrl(course.registrationUrl)} target="_blank" rel="noopener noreferrer" className="mt-7 inline-flex min-h-12 items-center rounded-md bg-primary px-6 py-3 font-bold text-white transition hover:-translate-y-0.5 hover:bg-[#163675] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary motion-reduce:transform-none motion-reduce:transition-none">
               Đăng ký khóa học
             </a>
           </div>
@@ -87,7 +88,7 @@ export default async function CourseDetailPage({ params }: { params: { id: strin
       {course.gallery.length > 0 && (
         <CourseGallery gallery={course.gallery} className="overflow-hidden pb-16 md:pb-20" />
       )}
-      <CourseRegister />
+      <CourseRegister registrationUrl={courseRegistrationUrl(course.registrationUrl)} />
     </main>
   );
 }
